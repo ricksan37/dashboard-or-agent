@@ -1,0 +1,4 @@
+# dbt is dbt v2 (the Rust engine, distributed as the `dbt` package). dbt v2 does not
+# enforce require-dbt-version on the root project: this pin is the version contract.
+# Measured on 2026-11-28: dbt 2.0.12 embeds DuckDB 2.0.0.
+dbt==2.0.12

@@ -1,0 +1,155 @@
+version: 2
+
+models:
+  - name: dim_day
+    description: >
+      One row per day of the study, from the first to the last day of the
+      validation files (365 days). Carries the week, the school vacations, the
+      public holidays, the bridge day and the day category of the IDFM
+      documentation. Weeks that are not entirely inside the study period are
+      flagged, so a weekly curve does not read them as a drop.
+    columns:
+      - name: day
+        description: >
+          Operating day (from 04:00 to 03:59 the next day, IDFM definition).
+          Joins the day of int_validations_resolved.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: week_start
+        description: >
+          Monday of the ISO week of the day. X axis of the weekly curve.
+        data_tests:
+          - not_null
+
+      - name: weekday_number
+        description: ISO weekday, 1 for Monday to 7 for Sunday. Sorts the weekday_name.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5, 6, 7]
+
+      - name: weekday_name
+        description: Weekday in French, for the axes and tooltips of the dashboard.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
+
+      - name: school_vacation_name
+        description: >
+          Name of the school vacation of the pupils the day falls in (Zone C),
+          NULL outside vacations. A period runs from its start date included to
+          the date classes resume, excluded.
+
+      - name: is_school_vacation
+        description: True when the day is in a school vacation of the pupils.
+
+      - name: public_holiday_name
+        description: Name of the public holiday, NULL on other days.
+
+      - name: is_bridge_day
+        description: >
+          True for the weekday of a bridge period of the school calendar that
+          is not a public holiday (only Friday 2026-05-15, the Ascension
+          bridge). Other bridges are not in the calendars and are not flagged.
+
+      - name: day_category
+        description: >
+          IDFM day category, the first true rule winning: DIJFP (Sunday, public
+          holiday or bridge), then SAVS or SAHV (Saturday, in vacation or not),
+          then JOVS or JOHV (working day, in vacation or not). A public holiday
+          that falls on a Saturday or in a vacation is DIJFP.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['JOHV', 'SAHV', 'JOVS', 'SAVS', 'DIJFP']
+
+      - name: is_complete_week
+        description: >
+          True when the seven days of the ISO week are all inside the study
+          period. False for the weeks starting 2025-06-30 (6 days) and
+          2026-06-29 (2 days).
+
+unit_tests:
+  - name: test_dim_day_holiday_on_saturday_and_end_excluded
+    description: >
+      The Toussaint holiday of 2025-11-01 falls on a Saturday inside the
+      vacation: the holiday wins, DIJFP. The vacation ends on the day classes
+      resume, excluded: Monday 2025-11-03 is a school day. The two academies
+      carry the same period, which counts once.
+    model: dim_day
+    given:
+      - input: ref('stg_validations__daily')
+        rows:
+          - {day: '2025-10-31'}
+          - {day: '2025-11-03'}
+      - input: ref('stg_school_calendar__periods')
+        rows:
+          - {period_name: 'Vacances de la Toussaint', population: '-', start_date: '2025-10-18', end_date: '2025-11-03', academy: 'Paris'}
+          - {period_name: 'Vacances de la Toussaint', population: '-', start_date: '2025-10-18', end_date: '2025-11-03', academy: 'Créteil'}
+      - input: ref('stg_public_holidays__days')
+        rows:
+          - {holiday_date: '2025-11-01', holiday_name: 'Toussaint'}
+    expect:
+      rows:
+        - {day: '2025-10-31', weekday_name: 'Vendredi', day_category: 'JOVS', is_school_vacation: true, is_complete_week: false}
+        - {day: '2025-11-01', weekday_name: 'Samedi', day_category: 'DIJFP', is_school_vacation: true, is_complete_week: false}
+        - {day: '2025-11-02', weekday_name: 'Dimanche', day_category: 'DIJFP', is_school_vacation: true, is_complete_week: false}
+        - {day: '2025-11-03', weekday_name: 'Lundi', day_category: 'JOHV', is_school_vacation: false, is_complete_week: false}
+
+  - name: test_dim_day_complete_week_in_vacation
+    description: >
+      A full Monday to Sunday week inside the Christmas vacation: working days
+      are JOVS, Saturday is SAVS, Sunday is DIJFP, and Christmas Day (a
+      Thursday) is DIJFP although it is a working day in vacation. The week is
+      complete.
+    model: dim_day
+    given:
+      - input: ref('stg_validations__daily')
+        rows:
+          - {day: '2025-12-22'}
+          - {day: '2025-12-28'}
+      - input: ref('stg_school_calendar__periods')
+        rows:
+          - {period_name: 'Vacances de Noël', population: '-', start_date: '2025-12-20', end_date: '2026-01-05', academy: 'Paris'}
+      - input: ref('stg_public_holidays__days')
+        rows:
+          - {holiday_date: '2025-12-25', holiday_name: 'Jour de Noël'}
+    expect:
+      rows:
+        - {day: '2025-12-22', weekday_name: 'Lundi', day_category: 'JOVS', is_complete_week: true}
+        - {day: '2025-12-23', weekday_name: 'Mardi', day_category: 'JOVS', is_complete_week: true}
+        - {day: '2025-12-24', weekday_name: 'Mercredi', day_category: 'JOVS', is_complete_week: true}
+        - {day: '2025-12-25', weekday_name: 'Jeudi', day_category: 'DIJFP', is_complete_week: true}
+        - {day: '2025-12-26', weekday_name: 'Vendredi', day_category: 'JOVS', is_complete_week: true}
+        - {day: '2025-12-27', weekday_name: 'Samedi', day_category: 'SAVS', is_complete_week: true}
+        - {day: '2025-12-28', weekday_name: 'Dimanche', day_category: 'DIJFP', is_complete_week: true}
+
+  - name: test_dim_day_bridge_period
+    description: >
+      The Ascension bridge period runs from Thursday 2026-05-14 (the holiday)
+      to Monday 2026-05-18 (classes resume, excluded). Friday is the bridge
+      day, DIJFP; the holiday itself is not a bridge day; the Saturday is not a
+      vacation, so it stays SAHV.
+    model: dim_day
+    given:
+      - input: ref('stg_validations__daily')
+        rows:
+          - {day: '2026-05-14'}
+          - {day: '2026-05-18'}
+      - input: ref('stg_school_calendar__periods')
+        rows:
+          - {period_name: 'Pont de l''Ascension', population: '-', start_date: '2026-05-14', end_date: '2026-05-18', academy: 'Paris'}
+      - input: ref('stg_public_holidays__days')
+        rows:
+          - {holiday_date: '2026-05-14', holiday_name: 'Ascension'}
+    expect:
+      rows:
+        - {day: '2026-05-14', weekday_name: 'Jeudi', day_category: 'DIJFP', is_bridge_day: false}
+        - {day: '2026-05-15', weekday_name: 'Vendredi', day_category: 'DIJFP', is_bridge_day: true}
+        - {day: '2026-05-16', weekday_name: 'Samedi', day_category: 'SAHV', is_bridge_day: false}
+        - {day: '2026-05-17', weekday_name: 'Dimanche', day_category: 'DIJFP', is_bridge_day: false}
+        - {day: '2026-05-18', weekday_name: 'Lundi', day_category: 'JOHV', is_bridge_day: false}

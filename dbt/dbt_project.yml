@@ -1,0 +1,28 @@
+name: 'idfm_validations'
+version: '1.0.0'
+config-version: 2
+# dbt v2 does not enforce this on the root project (measured on another dbt 2 project,
+# dbt 2.0.6): the exact version is pinned in the project's dependency file.
+require-dbt-version: [">=2.0.0", "<3.0.0"]
+
+profile: 'idfm_validations'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  idfm_validations:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: view
+    marts:
+      +materialized: table

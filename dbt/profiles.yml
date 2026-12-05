@@ -1,0 +1,8 @@
+idfm_validations:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: warehouse.duckdb
+      extensions:
+        - spatial

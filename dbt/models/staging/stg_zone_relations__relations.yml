@@ -1,0 +1,32 @@
+version: 2
+
+models:
+  - name: stg_zone_relations__relations
+    description: >
+      Staging model for the relations between interchange zones and their stop
+      areas and reference stops. Grain: 1 row = 1 row of the file. A zone has
+      many rows (one per stop of its hierarchy), so zone_id is not unique.
+    columns:
+      - name: zone_id
+        description: >
+          ZdCId, the interchange zone. Joins dim_zone. The file holds 15,550
+          zones, bus zones included, so most rows never reach the dashboard.
+          Two of them (497923 and 497924) are absent from the zones referential,
+          which is a week older (hypothesis, not verified: zones created in
+          between); they drop out when dim_zone is built from the referential.
+        data_tests:
+          - not_null
+
+      - name: stop_area_id
+        description: >
+          ZdAId, the stop area. Matches the RER and Transilien stops of
+          stg_stop_lines__line_stops (kind stop_area).
+        data_tests:
+          - not_null
+
+      - name: reference_stop_id
+        description: >
+          ArRId, the reference stop. Matches the other stops (metro, tram, bus)
+          of stg_stop_lines__line_stops (kind reference_stop).
+        data_tests:
+          - not_null

@@ -1,0 +1,27 @@
+version: 2
+
+seeds:
+  - name: seed_ticket_profile
+    description: >
+      Maps each ticket type of the validation files to a traveller profile.
+      The ticket is a clue to the profile, not the reason for the trip. The
+      grouping is an analytical choice, not an IDFM definition: Amethyste is
+      grouped with Contrat Solidarité Transport (social fares, IDFM
+      documentation of 2015, hypothesis for the current labels). "NON DEFINI"
+      (anomalies) and "Autres titres" stay in the totals under Autres.
+      Display values are in French because the dashboard is.
+    columns:
+      - name: ticket_type
+        description: >
+          Ticket type as normalised by stg_validations__daily (7 values).
+        data_tests:
+          - unique
+          - not_null
+      - name: profile
+        description: >
+          Traveller profile: Actifs, Occasionnels, Jeunes, Solidarité or Autres.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Actifs', 'Occasionnels', 'Jeunes', 'Solidarité', 'Autres']

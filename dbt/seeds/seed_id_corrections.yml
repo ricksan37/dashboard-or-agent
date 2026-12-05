@@ -1,0 +1,37 @@
+version: 2
+
+seeds:
+  - name: seed_id_corrections
+    description: >
+      Hand-written corrections of zone identifiers in the validation files.
+      Key: (zone_id, stop_label), never the id alone, because 74000 is shared
+      by LA CHAPELLE and MAGENTA. A NULL zone_id matches the stations whose id
+      is empty or -1 in the files. The reason column says what supports each
+      line; one line is a hypothesis (TRAITE DE ROME T12).
+    config:
+      column_types:
+        zone_id: bigint
+        corrected_zone_id: bigint
+    columns:
+      - name: zone_id
+        description: >
+          Identifier as written in the validation files, NULL when empty or -1.
+      - name: stop_label
+        description: >
+          Stop name as written in the validation files, second part of the key.
+      - name: corrected_zone_id
+        description: >
+          ZdCId of the zones reference the validations are attached to. It must
+          exist there: a valid but wrong id is how GRESILLONS ended on a bus
+          stop.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_zones__interchange')
+                field: zone_id
+      - name: reason
+        description: >
+          Evidence for the correction (shared STIF codes, or hypothesis).
+        data_tests:
+          - not_null

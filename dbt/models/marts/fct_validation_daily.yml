@@ -1,0 +1,68 @@
+version: 2
+
+models:
+  - name: fct_validation_daily
+    description: >
+      Daily validations by day, zone and ticket type, with the traveller profile
+      and the department as properties. Grain: 1 row = 1 day x zone x ticket
+      type. Rows without zone (the "Inconnu" station) are kept so the total
+      matches the files; they have a NULL zone and department. Feeds the
+      weekly curve, the monthly bars, the ticket split and the station view;
+      the zone-level view reads agg_zone_profile.
+    columns:
+      - name: day
+        description: Operating day. Joins dim_day (week, vacations, day category).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_day')
+                field: day
+
+      - name: zone_id
+        description: >
+          ZdCId after the id corrections. Joins dim_zone. NULL for the "Inconnu"
+          station.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_zone')
+                field: zone_id
+              config:
+                where: "zone_id is not null"
+
+      - name: ticket_type
+        description: >
+          Ticket type as normalised in staging, 7 values. The profile is read
+          from it. The finest grain of the dashboard: a weekly line per ticket.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('seed_ticket_profile')
+                field: ticket_type
+
+      - name: profile
+        description: >
+          Traveller profile read from the ticket type: Actifs, Occasionnels,
+          Jeunes, Solidarité or Autres. A clue to the profile, not the reason
+          for the trip.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Actifs', 'Occasionnels', 'Jeunes', 'Solidarité', 'Autres']
+
+      - name: department
+        description: >
+          Department of the zone, filter of the dashboard. NULL when the zone is
+          unknown.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['75', '77', '78', '91', '92', '93', '94', '95']
+
+      - name: validation_count
+        description: Validations of that day, zone and ticket type.
+        data_tests:
+          - not_null

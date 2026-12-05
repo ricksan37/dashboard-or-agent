@@ -1,0 +1,167 @@
+title: Réseau
+text: "Comment la fréquentation évolue-t-elle au fil de l'année, par titre et par profil ?"
+extends: ../_brand.yml
+source: warehouse
+
+variables:
+  period:
+    column: fct_validation_daily.day
+    input: daterange
+    default: ['2025-07-01', '2026-06-30']
+    label: Période
+  profile:
+    column: fct_validation_daily.profile
+    input: multiselect
+    label: Profil
+
+queries:
+  weekly_titles:
+    notes: >
+      Validations per ISO week for the four main ticket types, plus the total of
+      all tickets. The period filter works on the Monday of the week, so a week
+      is never cut in two; the two incomplete weeks of the study (2025-06-30 and
+      2026-06-29) are left out. The three smallest tickets are in weekly_small:
+      on a linear axis they would sit on the baseline.
+    sql: |
+      select week_start as week, ticket_type as ticket, sum(validation_count) as validations
+      from fct_validation_daily
+      join dim_day using (day)
+      where is_complete_week
+        and {{ filter_date_range('week_start', period) }}
+        and {{ filter('profile', profile) }}
+        and ticket_type in ('Forfait Navigo', 'Forfaits courts', 'Imagine R', 'Contrat Solidarité Transport')
+      group by 1, 2
+      union all
+      select week_start as week, 'Total' as ticket, sum(validation_count) as validations
+      from fct_validation_daily
+      join dim_day using (day)
+      where is_complete_week
+        and {{ filter_date_range('week_start', period) }}
+        and {{ filter('profile', profile) }}
+      group by 1
+      order by 1, 2
+  weekly_small:
+    notes: >
+      Validations per ISO week for the three smallest ticket types (Amethyste,
+      NON DEFINI, Autres titres), on their own scale.
+    sql: |
+      select week_start as week, ticket_type as ticket, sum(validation_count) as validations
+      from fct_validation_daily
+      join dim_day using (day)
+      where is_complete_week
+        and {{ filter_date_range('week_start', period) }}
+        and {{ filter('profile', profile) }}
+        and ticket_type in ('Amethyste', 'NON DEFINI', 'Autres titres')
+      group by 1, 2
+      order by 1, 2
+  profile_month:
+    notes: Validations per month and profile, in absolute values.
+    sql: |
+      select strftime(date_trunc('month', day), '%Y-%m') as month, profile, sum(validation_count) as validations
+      from fct_validation_daily
+      where {{ filter_date_range('day', period) }}
+        and {{ filter('profile', profile) }}
+      group by all
+      order by 1, 2
+  ticket_share:
+    notes: Share of each ticket type in the validations of the period.
+    sql: |
+      select ticket_type as ticket, sum(validation_count) as validations
+      from fct_validation_daily
+      where {{ filter_date_range('day', period) }}
+        and {{ filter('profile', profile) }}
+      group by 1
+      order by 2 desc
+
+charts:
+  weekly_titles:
+    type: line
+    query: weekly_titles
+    x: week
+    y: validations
+    color: ticket
+    height: 380
+    title: Validations par semaine, par titre
+    subtitle: Les bandes sont les vacances scolaires (zone C). Les deux semaines incomplètes de la période sont masquées.
+    annotations:
+      - type: band
+        x: {from: '2025-07-05', to: '2025-09-01'}
+        text: Vacances d'été
+      - type: band
+        x: {from: '2025-10-18', to: '2025-11-03'}
+        text: Toussaint
+      - type: band
+        x: {from: '2025-12-20', to: '2026-01-05'}
+        text: Noël
+      - type: band
+        x: {from: '2026-02-21', to: '2026-03-09'}
+        text: Hiver
+      - type: band
+        x: {from: '2026-04-18', to: '2026-05-04'}
+        text: Printemps
+  weekly_small:
+    type: line
+    query: weekly_small
+    x: week
+    y: validations
+    color: ticket
+    height: 380
+    title: Les trois plus petits titres
+    warnings_ignore: [WARN-VALUE-LABELS-THINNED]
+    subtitle: "À leur propre échelle : sur celle du graphique principal, ils se confondent avec l’axe."
+  profile_share:
+    type: bar
+    query: profile_month
+    x: month
+    y: validations
+    color: profile
+    height: 320
+    title: Validations par mois et par profil
+    style:
+      stack: zero
+    field_labels:
+      profile: Profil
+  ticket_donut:
+    type: donut
+    query: ticket_share
+    color: ticket
+    theta: validations
+    height: 320
+    title: Répartition des titres
+    total:
+      label: Validations
+    field_labels:
+      ticket: Titre
+      validations: Validations
+
+rows:
+  - cols:
+      - width: 66%
+        rows: [weekly_titles]
+      - width: 34%
+        rows: [weekly_small]
+  - cols:
+      - width: 66%
+        rows: [profile_share]
+      - width: 34%
+        rows: [ticket_donut]
+  - text: |
+      Contient des informations de “Validations sur le réseau ferré : nombre de validations par jour” ([T3
+      2025](https://data.iledefrance-mobilites.fr/explore/dataset/validations-reseau-ferre-nombre-validations-par-jour-3eme-trimestre/),
+      [T4
+      2025](https://data.iledefrance-mobilites.fr/explore/dataset/validations-reseau-ferre-nombre-validations-par-jour-4eme-trimestre/),
+      [T1
+      2026](https://data.iledefrance-mobilites.fr/explore/dataset/validations-reseau-ferre-nombre-validations-par-jour-1er-trimestre/))
+      et de “[Arrêts et lignes
+      associées](https://data.iledefrance-mobilites.fr/explore/dataset/arrets-lignes/)” (Île-de-France
+      Mobilités), mises à disposition sous la licence
+      [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Validations du [T2
+      2026](https://data.iledefrance-mobilites.fr/explore/dataset/validations-reseau-ferre-nombre-validations-par-jour-2eme-trimestre/),
+      zones de correspondance et relations (Île-de-France Mobilités), calendrier scolaire (Ministère de
+      l'Éducation nationale) et jours fériés (data.gouv.fr) : [Licence Ouverte
+      2.0](https://www.data.gouv.fr/pages/legal/licences/etalab-2.0/). Données extraites les 22 et 29
+      novembre 2026.
+    style:
+      text:
+        font:
+          size: 12

@@ -1,0 +1,8 @@
+zone_id,stop_label,corrected_zone_id,reason
+74000,LA CHAPELLE,71434,"same STIF codes (110;409) carry 71434 elsewhere"
+74000,MAGENTA,478733,"same STIF codes (805;490) carry 478733 elsewhere"
+63650,TRAPPES,463850,"same STIF codes (800;852;858) carry 463850 elsewhere"
+74371,TRIEL SUR SEINE,463843,"same STIF codes (800;854;859) carry 463843 elsewhere"
+,Aéroport d'Orly,63278,"same STIF codes (760;760;00490909) carry 63278 in the 3rd quarter; empty and -1 ids are NULL in staging"
+486999,TRAITE DE ROME T12,60448,"hypothesis: name only, no code shared with a valid id"
+72219,GRESILLONS,72225,"same codes (network 803, stop 450) carry 72225 in 2026; 72219 is Caboeufs, a bus stop, in the zones reference"

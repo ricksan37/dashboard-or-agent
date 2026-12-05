@@ -1,0 +1,62 @@
+version: 2
+
+models:
+  - name: stg_zones__interchange
+    description: >
+      Staging model for the interchange zones referential. Grain: 1 row = 1
+      zone, 15,548 rows. Typing and renaming only. It includes bus zones
+      (14,537) and 137 zones outside Île-de-France, none of which receives
+      validations; marts decide what to keep.
+    columns:
+      - name: zone_id
+        description: >
+          ZdCId, the identifier the validation files call id_zdc. Joins the
+          validations after the corrections of seed_id_corrections.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: zone_name
+        description: >
+          Official zone name. It is not the stop label of the validation files
+          (spellings differ, for example CH.D.G.ETOILE), so never join on it.
+        data_tests:
+          - not_null
+
+      - name: zone_type
+        description: >
+          ZdCType, the kind of zone: metroStation 303, railStation 482,
+          onstreetTram 222, onstreetBus 14,537, liftStation 4. The display
+          mode (métro, train, tram) is derived from it in dim_zone.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['metroStation', 'railStation', 'onstreetTram', 'onstreetBus', 'liftStation']
+
+      - name: town
+        description: Name of the commune, as published.
+
+      - name: insee_code
+        description: >
+          INSEE code of the commune (ZdCPostalRegion), not a postal code.
+          Joins the department boundaries of the map on code_insee.
+
+      - name: department
+        description: >
+          First two characters of insee_code. 8 Île-de-France departments for
+          every zone that receives validations; 137 zones elsewhere (28, 60,
+          27, 45, 89, 02, 51, 10).
+
+      - name: x_lambert93
+        description: >
+          X coordinate in Lambert 93 (EPSG:2154), in metres. Converted to
+          longitude in dim_zone.
+        data_tests:
+          - not_null
+
+      - name: y_lambert93
+        description: >
+          Y coordinate in Lambert 93 (EPSG:2154), in metres. Converted to
+          latitude in dim_zone.
+        data_tests:
+          - not_null

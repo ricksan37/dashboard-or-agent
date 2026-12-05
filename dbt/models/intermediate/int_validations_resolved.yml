@@ -1,0 +1,94 @@
+version: 2
+
+models:
+  - name: int_validations_resolved
+    description: >
+      Validations with the zone identifier corrected, the traveller profile
+      and the department added. Grain unchanged from stg_validations__daily:
+      1 row = 1 row of the quarterly files. A join never drops a row: a
+      station without zone ("Inconnu") keeps a NULL zone and department, stays
+      in the totals and only leaves the map.
+    columns:
+      - name: day
+        description: Operating day, unchanged from the staging model.
+
+      - name: operator_code
+        description: STIF operator code, unchanged from the staging model.
+
+      - name: network_code
+        description: STIF network code, unchanged from the staging model.
+
+      - name: stop_code
+        description: STIF stop code, unchanged from the staging model.
+
+      - name: zone_id
+        description: >
+          ZdCId of the zones reference, after the corrections of
+          seed_id_corrections. NULL for the "Inconnu" station, which has no
+          zone.
+
+      - name: stop_label
+        description: >
+          Stop name as written in the validation files. Kept for traceability:
+          it is half of the key of the corrections.
+
+      - name: ticket_type
+        description: Ticket type, unchanged from the staging model.
+
+      - name: profile
+        description: >
+          Traveller profile read from the ticket type (seed_ticket_profile):
+          Actifs, Occasionnels, Jeunes, Solidarité or Autres. A clue to the
+          profile, not the reason for the trip.
+        data_tests:
+          - not_null
+
+      - name: department
+        description: >
+          Department of the zone, first two characters of its INSEE code.
+          NULL when the zone is unknown.
+
+      - name: validation_count
+        description: Validations of that row, unchanged from the staging model.
+
+      - name: source_file
+        description: Quarter file the row comes from, unchanged from staging.
+
+unit_tests:
+  - name: test_int_validations_resolved_id_corrections
+    description: >
+      74000 is shared by LA CHAPELLE and MAGENTA: the key is (id, label), so
+      each goes to its own zone. Aéroport d'Orly has no id and is attached by
+      its label. A station without correction keeps its id, and "Inconnu"
+      stays without zone. The corrections are mocked: this tests the join
+      logic, not the content of the seed.
+    model: int_validations_resolved
+    given:
+      - input: ref('stg_validations__daily')
+        rows:
+          - {zone_id: 74000, stop_label: 'LA CHAPELLE', ticket_type: 'Forfait Navigo', validation_count: 1}
+          - {zone_id: 74000, stop_label: 'MAGENTA', ticket_type: 'Forfait Navigo', validation_count: 1}
+          - {zone_id: null, stop_label: "Aéroport d'Orly", ticket_type: 'Forfait Navigo', validation_count: 1}
+          - {zone_id: 71379, stop_label: 'PORTE MAILLOT', ticket_type: 'Forfait Navigo', validation_count: 1}
+          - {zone_id: null, stop_label: 'Inconnu', ticket_type: 'Forfait Navigo', validation_count: 1}
+      - input: ref('seed_id_corrections')
+        rows:
+          - {zone_id: 74000, stop_label: 'LA CHAPELLE', corrected_zone_id: 71434}
+          - {zone_id: 74000, stop_label: 'MAGENTA', corrected_zone_id: 478733}
+          - {zone_id: null, stop_label: "Aéroport d'Orly", corrected_zone_id: 63278}
+      - input: ref('seed_ticket_profile')
+        rows:
+          - {ticket_type: 'Forfait Navigo', profile: 'Actifs'}
+      - input: ref('stg_zones__interchange')
+        rows:
+          - {zone_id: 71434}
+          - {zone_id: 478733}
+          - {zone_id: 63278}
+          - {zone_id: 71379}
+    expect:
+      rows:
+        - {zone_id: 71434, stop_label: 'LA CHAPELLE'}
+        - {zone_id: 478733, stop_label: 'MAGENTA'}
+        - {zone_id: 63278, stop_label: "Aéroport d'Orly"}
+        - {zone_id: 71379, stop_label: 'PORTE MAILLOT'}
+        - {zone_id: null, stop_label: 'Inconnu'}

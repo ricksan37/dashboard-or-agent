@@ -1,0 +1,33 @@
+# Raw data is never committed: see sources/README.md
+sources/*
+!sources/README.md
+
+# dbt and DuckDB generated files
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml
+*.duckdb
+*.duckdb.wal
+
+# Tableau: data extracts exported from the marts (derived from ODbL data, never committed)
+tableau/donnees/
+
+# Secrets anywhere
+.env
+**/.env
+
+# Nao: generated context, local environment and secrets
+nao/.env
+nao/.venv/
+nao/databases/
+nao/.meta/
+
+# Python
+.venv/
+__pycache__/
+
+# macOS and editors
+.DS_Store
+.idea/
+.vscode/

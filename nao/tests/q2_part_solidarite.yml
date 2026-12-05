@@ -1,0 +1,7 @@
+# The prompt is kept in French on purpose: it is the question asked to the agent.
+# English: What share of validations is Solidarity over the year?
+name: q2_part_solidarite
+prompt: Quelle part des validations est en Solidarité sur l'année ?
+sql: |
+  SELECT ROUND(100.0 * SUM(validation_count) FILTER (WHERE profile = 'Solidarité') / SUM(validation_count), 1) AS share_pct
+  FROM fct_validation_daily

@@ -1,0 +1,81 @@
+version: 2
+
+models:
+  - name: stg_school_calendar__periods
+    description: >
+      Staging model for the school holiday periods of the Zone C academies of
+      Île-de-France. Grain: 1 row = 1 period, population and academy. Every
+      period appears once per academy (3 times) with identical dates.
+    columns:
+      - name: period_name
+        description: >
+          Name of the period: Vacances de la Toussaint, de Noël, d'Hiver, de
+          Printemps, d'Été, Pont de l'Ascension, or the one-day marker "Début
+          des Vacances d'Été" (2028 only, start and end on the same day).
+        data_tests:
+          - not_null
+
+      - name: population
+        description: >
+          Who the period applies to: "-" for everyone, or Élèves and
+          Enseignants for the summer holidays, which end one to three days earlier for
+          the teachers (three days for summer 2025, one day for summer 2026).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['-', 'Élèves', 'Enseignants']
+
+      - name: start_date
+        description: >
+          First day of the period (a Saturday, except for the Ascension bridge,
+          which starts on the Thursday), local calendar date without timezone.
+        data_tests:
+          - not_null
+
+      - name: end_date
+        description: >
+          Day classes resume, excluded from the period. Local
+          calendar date without timezone.
+        data_tests:
+          - not_null
+
+      - name: academy
+        description: >
+          Academy of the file: Créteil, Paris or Versailles. The three have the
+          same dates.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Créteil', 'Paris', 'Versailles']
+
+      - name: school_zone
+        description: >
+          School zone. Only Zone C is in the file: the deduplication of
+          dim_day assumes it, so a second zone would be an error.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Zone C']
+
+      - name: school_year
+        description: School year of the period, for example 2025-2026.
+
+unit_tests:
+  - name: test_stg_school_calendar_dates_ignore_timezone
+    description: >
+      The dates are written with a timezone suffix that changes with the
+      summer time (+02:00 then +01:00): only the local calendar date is kept,
+      so no day is shifted.
+    model: stg_school_calendar__periods
+    given:
+      - input: source('school_calendar', 'periods')
+        format: sql
+        rows: |
+          select * from (values
+              ('Vacances de la Toussaint', '-', '2025-10-18T00:00:00+02:00', '2025-11-03T00:00:00+01:00', 'Paris', 'Zone C', '2025-2026'),
+              ('Vacances de Noël', '-', '2025-12-20T00:00:00+01:00', '2026-01-05T00:00:00+01:00', 'Créteil', 'Zone C', '2025-2026')
+          ) as t(Description, Population, "Date de début", "Date de fin", "Académies", Zones, annee_scolaire)
+    expect:
+      rows:
+        - {period_name: 'Vacances de la Toussaint', population: '-', start_date: '2025-10-18', end_date: '2025-11-03', academy: 'Paris', school_zone: 'Zone C', school_year: '2025-2026'}
+        - {period_name: 'Vacances de Noël', population: '-', start_date: '2025-12-20', end_date: '2026-01-05', academy: 'Créteil', school_zone: 'Zone C', school_year: '2025-2026'}

@@ -1,0 +1,82 @@
+# Light look shared by the three boards (decision of 2026-11-29, after the dark
+# theme failed the contrast of the drop-down panels: white panels, light ink).
+# Base: stark (white, grey, dark ink). Page in ivory, chart cards in white.
+# Data colours are the Île-de-France Mobilités secondary range, darkened just
+# enough to hold 3:1 on white (the colours follow the secondary range of the regional transport authority; this project is not affiliated with it). The brand blue
+# #64B5F6 stays the accent: never white text on it, never blue text on white.
+# Kept outside charts/ so that serving the boards never treats it as a board.
+extends: stark
+
+regional:
+  language: fr
+  locale:
+    time: fr-FR
+    number: fr-FR
+
+style:
+  background: '#F5F3EE'
+  accent: '#64B5F6'
+  variables:
+    input:
+      focus_color: '#0B5CAD'
+  footer:
+    font:
+      color: '#5C6068'
+  timestamp:
+    font:
+      color: '#5C6068'
+  text:
+    column:
+      max_chars: 400
+      max_number: 1
+  # Body and heading typefaces go through `fonts`; the axis labels keep the
+  # theme's tabular numerals (a proportional font is an error on a quantitative axis).
+  fonts:
+    body:
+      family: "'Inter', Arial, sans-serif"
+      color: '#25303B'
+    heading:
+      family: "'Archivo Black', 'Arial Black', sans-serif"
+      color: '#25303B'
+  frame:
+    card_gap: 16
+  charts:
+    background: '#FFFFFF'
+    border:
+      width: 1
+      color: '#E3E6EA'
+      radius: 16
+    # The total in the middle of the ring: a compact figure that fits inside it.
+    donut:
+      total:
+        value:
+          format: compact
+    # Light hairlines instead of the theme's heavy black grid.
+    axis_x:
+      grid:
+        visible: false
+    axis_y:
+      grid:
+        color: '#E3E6EA'
+        width: 1
+    category_colors:
+      profile:
+        values:
+          Actifs: '#5498CF'
+          Occasionnels: '#D68020'
+          Jeunes: '#E72F69'
+          Solidarité: '#7D7000'
+          Autres: '#8F949E'
+      ticket:
+        values:
+          Total: '#25303B'
+          Forfait Navigo: '#5498CF'
+          Forfaits courts: '#D68020'
+          Imagine R: '#E72F69'
+          Contrat Solidarité Transport: '#7D7000'
+          Amethyste: '#524900'
+          Autres titres: '#8F949E'
+          NON DEFINI: '#9E17DB'
+    color:
+      categorical:
+        single_series_palette: ['#5498CF']

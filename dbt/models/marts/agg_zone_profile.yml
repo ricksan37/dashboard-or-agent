@@ -1,0 +1,50 @@
+version: 2
+
+models:
+  - name: agg_zone_profile
+    description: >
+      Validations by zone and profile over the whole period. Grain: 1 row = 1
+      zone x profile, for the zones that received validations. Feeds the map
+      and the ranking of the territory view. Shares are computed in the chart
+      queries; the scatter plot of the station view reads the fact table.
+    columns:
+      - name: zone_id
+        description: ZdCId of the zone. Joins dim_zone for name, mode, coordinates and lines.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_zone')
+                field: zone_id
+
+      - name: profile
+        description: Traveller profile, same five values as the fact table.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Actifs', 'Occasionnels', 'Jeunes', 'Solidarité', 'Autres']
+
+      - name: validation_count
+        description: Validations of the zone and profile over the period.
+        data_tests:
+          - not_null
+
+unit_tests:
+  - name: test_agg_zone_profile_sums_by_zone_and_profile
+    description: >
+      Days are summed by zone and profile, and the rows without zone are left
+      out.
+    model: agg_zone_profile
+    given:
+      - input: ref('fct_validation_daily')
+        rows:
+          - {day: '2025-10-03', zone_id: 1, profile: 'Actifs', validation_count: 10}
+          - {day: '2025-10-04', zone_id: 1, profile: 'Actifs', validation_count: 4}
+          - {day: '2025-10-05', zone_id: 1, profile: 'Actifs', validation_count: 3}
+          - {day: '2025-10-04', zone_id: 1, profile: 'Jeunes', validation_count: 2}
+          - {day: '2025-10-04', zone_id: null, profile: 'Actifs', validation_count: 99}
+    expect:
+      rows:
+        - {zone_id: 1, profile: 'Actifs', validation_count: 17}
+        - {zone_id: 1, profile: 'Jeunes', validation_count: 2}

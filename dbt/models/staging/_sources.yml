@@ -1,0 +1,127 @@
+version: 2
+
+sources:
+  - name: validations
+    description: >
+      Daily validation counts on the Île-de-France rail network, published by
+      Île-de-France Mobilités ("Validations sur le réseau ferré : nombre de
+      validations par jour"). One CSV per quarter, from Q3 2025 to Q2 2026;
+      every file is read and stacked. Everything is read as text on purpose:
+      the column types differ from one quarter to the next (a trailing ".0" on
+      some columns of the 2nd quarter file, for instance), so the typing is
+      done once, explicitly, in stg_validations__daily. The raw files in
+      sources are never modified.
+    config:
+      meta:
+        external_location: "read_csv('../sources/validations-reseau-ferre-nombre-validations-par-jour-*.csv', delim = ';', header = true, all_varchar = true, filename = true)"
+        provider: Île-de-France Mobilités, via data.gouv.fr
+        licence: "ODbL for Q3 2025, Q4 2025 and Q1 2026; Licence Ouverte 2.0 for Q2 2026"
+        source_url:
+          - "https://www.data.gouv.fr/datasets/validations-sur-le-reseau-ferre-nombre-de-validations-par-jour-3eme-trimestre-2025"
+          - "https://www.data.gouv.fr/datasets/validations-sur-le-reseau-ferre-nombre-de-validations-par-jour-4eme-trimestre-2025"
+          - "https://www.data.gouv.fr/datasets/validations-sur-le-reseau-ferre-nombre-de-validations-par-jour-1er-trimestre-2026"
+          - "https://www.data.gouv.fr/datasets/validations-sur-le-reseau-ferre-nombre-de-validations-par-jour-2eme-trimestre-2026"
+        extracted_on: "2026-11-22"
+    tables:
+      - name: daily
+        description: >
+          One row per day, stop, network and ticket type, with the number of
+          validations. A "quarter" file is identified by the filename column.
+
+  - name: zones
+    description: >
+      Referential of interchange zones ("Référentiel des arrêts : Zones de
+      correspondance"), published by Île-de-France Mobilités. One CSV, read as
+      text like the validations. It holds 15,548 zones of all kinds (14,537 bus
+      zones) and 137 of them lie outside the 8 Île-de-France departments; none
+      of those receives validations. The raw file in sources is never
+      modified.
+    config:
+      meta:
+        external_location: "read_csv('../sources/zones-de-correspondance.csv', delim = ';', header = true, all_varchar = true)"
+        provider: Île-de-France Mobilités, via data.gouv.fr
+        source_url: "https://data.iledefrance-mobilites.fr/explore/dataset/zones-de-correspondance/"
+        licence: "Licence Ouverte 2.0"
+        extracted_on: "2026-11-22"
+    tables:
+      - name: interchange
+        description: >
+          One row per interchange zone. ZdCId is the identifier the validation
+          files call id_zdc.
+
+  - name: zone_relations
+    description: >
+      "Référentiel des arrêts : Relations" (Île-de-France Mobilités). Links
+      each interchange zone (ZdCId) to its stop areas (ZdAId), reference stops
+      (ArRId) and carrier stops (ArTId). One CSV, read as text. The producer
+      updates it daily: our copy is the extraction of 2026-11-29. The raw file
+      in sources is never modified.
+    config:
+      meta:
+        external_location: "read_csv('../sources/relations.csv', delim = ';', header = true, all_varchar = true)"
+        provider: Île-de-France Mobilités, via data.iledefrance-mobilites.fr
+        licence: "Licence Ouverte 2.0"
+        source_url: "https://data.iledefrance-mobilites.fr/explore/dataset/relations/"
+        extracted_on: "2026-11-29"
+    tables:
+      - name: relations
+        description: >
+          One row per relation between a zone and a stop of its hierarchy
+          (49,995 rows, 15,550 zones on the extraction date).
+  
+  - name: stop_lines
+    description: >
+      "Arrêts et lignes associées" (Île-de-France Mobilités), built from the
+      IDFM GTFS. It describes the network as of the extraction date (2026-11-29),
+      not over the whole period of the validations. Stop ids are "IDFM:" plus a
+      number (reference stop, ArRId); RER and Transilien stops use
+      "IDFM:monomodalStopPlace:" plus the id of a stop area (ZdAId). One CSV,
+      read as text. The raw file in sources is never modified.
+    config:
+      meta:
+        external_location: "read_csv('../sources/arrets-lignes.csv', delim = ';', header = true, all_varchar = true)"
+        provider: Île-de-France Mobilités, via data.iledefrance-mobilites.fr
+        licence: "ODbL (Licence ODbL Version Française)"
+        attributions: "INSEE IGN NaturalEarth DGCL - BANATIC MEFR MAA"
+        source_url: "https://data.iledefrance-mobilites.fr/explore/dataset/arrets-lignes/"
+        extracted_on: "2026-11-29"
+    tables:
+      - name: line_stops
+        description: >
+          One row per (line, stop) pair: 74,748 rows, 2,025 lines, 33,546 bus
+          stops. The pair is unique (measured).
+
+  - name: school_calendar
+    description: >
+      "Le calendrier scolaire" (Éducation nationale): school holiday periods
+      by academy. Our file is a filtered download: Zone C, academies of
+      Créteil, Paris and Versailles only (225 rows, 75 per academy with
+      identical dates), school years 2017-2018 to 2027-2028. Dates carry a
+      timezone suffix (for example T00:00:00+02:00): everything is read as text
+      and typed in staging. The raw file in sources is never modified.
+    config:
+      meta:
+        external_location: "read_csv('../sources/calendrier-scolaire.csv', delim = ';', header = true, all_varchar = true)"
+        provider: Ministère de l'Éducation nationale, via data.education.gouv.fr
+        licence: "Licence Ouverte 2.0"
+        source_url: "https://data.education.gouv.fr/explore/dataset/fr-en-calendrier-scolaire/"
+        extracted_on: "2026-11-22"
+    tables:
+      - name: periods
+        description: >
+          One row per holiday period, population and academy (225 rows).
+
+  - name: public_holidays
+    description: >
+      "Jours fériés en France" (Etalab, metropolitan France): 286 public
+      holidays from 2006 to 2031. The raw file in sources is never modified.
+    config:
+      meta:
+        external_location: "read_csv('../sources/jours_feries_metropole.csv', delim = ',', header = true, all_varchar = true)"
+        provider: Etalab, via data.gouv.fr
+        licence: "Licence Ouverte 2.0"
+        source_url: "https://www.data.gouv.fr/datasets/jours-feries-en-france"
+        extracted_on: "2026-11-22"
+    tables:
+      - name: days
+        description: One row per public holiday (286 rows).

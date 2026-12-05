@@ -1,0 +1,114 @@
+version: 2
+
+models:
+  - name: dim_zone
+    description: >
+      Interchange zones used by the dashboard. Grain: 1 row = 1 zone. Perimeter:
+      metro, rail and tram zones of the 8 Île-de-France departments, chosen by
+      a business rule and not by the presence of validations, so some zones
+      (mostly tram) have no data. Bus zones are out, they never receive
+      validations once the ids are corrected. The lines come from the network
+      of the 2026-11-29 extraction.
+    columns:
+      - name: zone_id
+        description: ZdCId of the zones reference, joins int_validations_resolved.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: zone_name
+        description: >
+          Official zone name. It is not the stop label of the validation files,
+          never join on it.
+
+      - name: town
+        description: Name of the commune of the zone centroid, as published.
+
+      - name: station_label
+        description: >
+          Zone name followed by the commune in brackets, for example
+          "Gare Saint-Lazare (Paris 8e)". Label of the station selector of the
+          dashboard, unique over the zones, which is why it is not the bare
+          zone_name.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: department
+        description: >
+          Department, first two characters of the INSEE code of the commune
+          (ZdCPostalRegion). Filter of the dashboard.
+
+      - name: mode
+        description: >
+          Mode of the zone, in French. Métro and Tramway follow the referential
+          (ZdCType, the strongest mode of the zone). A rail zone is refined by
+          the rail lines serving it: RER et Transilien (at least one of each),
+          RER (no Transilien), Transilien (no RER), or Autre ferroviaire (TER,
+          shuttles, tram-trains, or no rail line at all). Other lines, metro
+          included, are only listed in lines_served.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Métro', 'RER', 'Transilien', 'RER et Transilien', 'Autre ferroviaire', 'Tramway']
+
+      - name: lines_served
+        description: >
+          Non-bus lines serving the zone, for the tooltip, ordered by mode
+          (metro, RER, Transilien, TER, tram, others) then by number, for
+          example "2, 10". NULL when no non-bus line serves the zone. The
+          network is the one of the 2026-11-29 extraction.
+
+      - name: longitude
+        description: >
+          Longitude in degrees (WGS 84), converted from Lambert 93 (EPSG:2154)
+          with the spatial extension, 6 decimals.
+        data_tests:
+          - not_null
+
+      - name: latitude
+        description: >
+          Latitude in degrees (WGS 84), converted from Lambert 93 (EPSG:2154)
+          with the spatial extension, 6 decimals.
+        data_tests:
+          - not_null
+
+unit_tests:
+  - name: test_dim_zone_mode_priority
+    description: >
+      A rail zone served by both RER and Transilien is RER et Transilien; RER
+      only is RER; Transilien only is Transilien; TER only, or no line at all,
+      is Autre ferroviaire. A metro or tram zone keeps its referential mode.
+      The lines are listed by mode then by number ("2, 10", not "10, 2").
+    model: dim_zone
+    given:
+      - input: ref('stg_zones__interchange')
+        rows:
+          - {zone_id: 1, zone_type: 'railStation', department: '75', x_lambert93: 650000, y_lambert93: 6860000}
+          - {zone_id: 2, zone_type: 'railStation', department: '75', x_lambert93: 650000, y_lambert93: 6860000}
+          - {zone_id: 3, zone_type: 'railStation', department: '75', x_lambert93: 650000, y_lambert93: 6860000}
+          - {zone_id: 4, zone_type: 'railStation', department: '75', x_lambert93: 650000, y_lambert93: 6860000}
+          - {zone_id: 5, zone_type: 'metroStation', department: '75', x_lambert93: 650000, y_lambert93: 6860000}
+          - {zone_id: 6, zone_type: 'onstreetTram', department: '75', x_lambert93: 650000, y_lambert93: 6860000}
+          - {zone_id: 7, zone_type: 'railStation', department: '75', x_lambert93: 650000, y_lambert93: 6860000}
+      - input: ref('int_zone_lines')
+        rows:
+          - {zone_id: 1, line_id: 'L1', line_short_name: 'A', transport_mode: 'RapidTransit'}
+          - {zone_id: 1, line_id: 'L2', line_short_name: 'H', transport_mode: 'LocalTrain'}
+          - {zone_id: 2, line_id: 'L2', line_short_name: 'H', transport_mode: 'LocalTrain'}
+          - {zone_id: 3, line_id: 'L3', line_short_name: 'TER', transport_mode: 'regionalRail'}
+          - {zone_id: 3, line_id: 'L8', line_short_name: 'TER', transport_mode: 'regionalRail'}
+          - {zone_id: 5, line_id: 'L4', line_short_name: '10', transport_mode: 'Metro'}
+          - {zone_id: 5, line_id: 'L5', line_short_name: '2', transport_mode: 'Metro'}
+          - {zone_id: 6, line_id: 'L6', line_short_name: 'T3', transport_mode: 'Tramway'}
+          - {zone_id: 7, line_id: 'L7', line_short_name: 'B', transport_mode: 'RapidTransit'}
+    expect:
+      rows:
+        - {zone_id: 1, mode: 'RER et Transilien', lines_served: 'A, H'}
+        - {zone_id: 2, mode: 'Transilien', lines_served: 'H'}
+        - {zone_id: 3, mode: 'Autre ferroviaire', lines_served: 'TER'}
+        - {zone_id: 4, mode: 'Autre ferroviaire', lines_served: null}
+        - {zone_id: 5, mode: 'Métro', lines_served: '2, 10'}
+        - {zone_id: 6, mode: 'Tramway', lines_served: 'T3'}
+        - {zone_id: 7, mode: 'RER', lines_served: 'B'}

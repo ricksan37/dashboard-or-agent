@@ -1,0 +1,14 @@
+# The prompt is kept in French on purpose: it is the question asked to the agent.
+# English: At Saint-Lazare station, how many validations per day on average for Workers on a working day outside school holidays, and on a Saturday during school holidays?
+name: q3_saint_lazare_actifs
+prompt: À la gare Saint-Lazare, combien de validations par jour en moyenne pour les Actifs un jour ouvré hors vacances, et un samedi en vacances ?
+sql: |
+  SELECT d.day_category, ROUND(SUM(f.validation_count) / COUNT(DISTINCT f.day)) AS avg_per_day
+  FROM fct_validation_daily f
+  JOIN dim_zone z USING (zone_id)
+  JOIN dim_day d USING (day)
+  WHERE z.station_label LIKE 'Gare Saint-Lazare%'
+    AND f.profile = 'Actifs'
+    AND d.day_category IN ('JOHV', 'SAVS')
+  GROUP BY 1
+  ORDER BY 1

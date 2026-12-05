@@ -1,0 +1,12 @@
+# The prompt is kept in French on purpose: it is the question asked to the agent.
+# English: Which are the 5 stations where Youth validate the most?
+name: q1_top5_jeunes
+prompt: Quelles sont les 5 gares où les Jeunes valident le plus ?
+sql: |
+  SELECT z.station_label, SUM(f.validation_count) AS validations
+  FROM fct_validation_daily f
+  JOIN dim_zone z USING (zone_id)
+  WHERE f.profile = 'Jeunes'
+  GROUP BY 1
+  ORDER BY 2 DESC
+  LIMIT 5

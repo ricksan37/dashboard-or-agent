@@ -1,0 +1,226 @@
+title: Station
+text: "Quel est le rythme d'une station, et en quoi diffère-t-il d'une zone à l'autre ?"
+extends: ../_brand.yml
+source: warehouse
+
+variables:
+  station:
+    column: dim_zone.station_label
+    default: ['Gare Saint-Lazare (Paris 8e)']
+  department:
+    column: dim_zone.department
+    label: Département
+  town:
+    column: dim_zone.town
+    label: Commune
+  mode:
+    column: dim_zone.mode
+  period:
+    column: fct_validation_daily.day
+    input: daterange
+    default: ['2025-07-01', '2026-06-30']
+    label: Période
+  profile:
+    column: fct_validation_daily.profile
+    label: Profil
+  threshold:
+    data_type: number
+    min: 0
+    max: 10000000
+    step: 250000
+    default: 0
+    label: Seuil de validations par zone (nuage)
+
+queries:
+  weekday_week:
+    notes: >
+      Validations of the chosen stations per weekday and ISO week, summed over
+      the stations when several are chosen (no station chosen: all of them).
+      The geographic filters (department, commune, mode) combine with the
+      station filter. The period filter works on the Monday of the week, and
+      the two incomplete weeks of the study (2025-06-30 and 2026-06-29) are
+      left out, as on the Réseau board. The department of dim_zone is renamed
+      zone_department: fct_validation_daily has a department column too.
+    sql: |
+      with zone as (
+        select zone_id, station_label, town, department as zone_department, mode
+        from dim_zone
+      )
+      select
+        week_start as week,
+        weekday_name as weekday,
+        weekday_number,
+        sum(validation_count) as validations
+      from fct_validation_daily
+      join dim_day using (day)
+      join zone using (zone_id)
+      where is_complete_week
+        and {{ filter('station_label', station) }}
+        and {{ filter('zone_department', department) }}
+        and {{ filter('town', town) }}
+        and {{ filter('mode', mode) }}
+        and {{ filter_date_range('week_start', period) }}
+        and {{ filter('profile', profile) }}
+      group by all
+      order by week_start, weekday_number
+  day_type_profile:
+    notes: >
+      Mean validations per day, by day category and profile, for the chosen
+      stations taken together (sum of their validations). The sum of the day is
+      divided by the number of days of the category in the period (from dim_day,
+      not from the days with validations), so that mean x days gives back the
+      total of the chosen stations.
+    sql: |
+      with zone as (
+        select zone_id, station_label, town, department as zone_department, mode
+        from dim_zone
+      ),
+      days as (
+        select day_category, count(*) as n_days
+        from dim_day
+        where {{ filter_date_range('day', period) }}
+        group by 1
+      ),
+      totals as (
+        select day_category, profile, sum(validation_count) as total
+        from fct_validation_daily
+        join dim_day using (day)
+        join zone using (zone_id)
+        where {{ filter('station_label', station) }}
+          and {{ filter('zone_department', department) }}
+          and {{ filter('town', town) }}
+          and {{ filter('mode', mode) }}
+          and {{ filter_date_range('day', period) }}
+          and {{ filter('profile', profile) }}
+        group by 1, 2
+      )
+      select
+        case day_category
+          when 'JOHV' then 'Jour ouvré hors vacances'
+          when 'JOVS' then 'Jour ouvré en vacances'
+          when 'SAHV' then 'Samedi hors vacances'
+          when 'SAVS' then 'Samedi en vacances'
+          else 'Dimanche, férié ou pont'
+        end as day_type,
+        profile,
+        round(total / n_days) as avg_per_day
+      from totals
+      join days using (day_category)
+      order by
+        case day_category when 'JOHV' then 1 when 'JOVS' then 2 when 'SAHV' then 3 when 'SAVS' then 4 else 5 end,
+        profile
+  zone_shares:
+    notes: >
+      One row per zone: its validations over the period, the share of the
+      Actifs in them and the share of the weekend (Saturday and Sunday, from
+      weekday_number). Both shares are on all profiles, so the profile filter
+      does not apply; the station filter does not apply either (one bubble
+      would be left). Department, commune and mode narrow the zones; the
+      threshold applies to the validations of the zone.
+    sql: |
+      with zone as (
+        select zone_id, station_label, town, department as zone_department, mode
+        from dim_zone
+      ),
+      zones as (
+        select
+          station_label as station,
+          mode,
+          sum(validation_count) as validations,
+          round(100.0 * sum(validation_count) filter (where profile = 'Actifs') / sum(validation_count), 1) as actives_share_pct,
+          round(100.0 * sum(validation_count) filter (where weekday_number >= 6) / sum(validation_count), 1) as weekend_share_pct
+        from fct_validation_daily
+        join dim_day using (day)
+        join zone using (zone_id)
+        where {{ filter('zone_department', department) }}
+          and {{ filter('town', town) }}
+          and {{ filter('mode', mode) }}
+          and {{ filter_date_range('day', period) }}
+        group by 1, 2
+      )
+      select station, mode as "Mode", validations, actives_share_pct, weekend_share_pct      from zones
+      where {{ filter('validations', threshold, '>=') }}
+      order by validations desc
+
+charts:
+  weekday_week:
+    type: heatmap
+    warnings_ignore: [WARN-TOO-MANY-X-CATEGORIES]
+    query: weekday_week
+    x: week
+    y: weekday
+    color: validations
+    sort: {by: weekday_number}
+    height: 320
+    title: Quand valide-t-on dans les stations choisies ?
+    subtitle: Une case par jour de semaine et par semaine ; plus la case est foncée, plus il y a de validations.
+  day_type_profile:
+    type: bar
+    query: day_type_profile
+    x: day_type
+    y: avg_per_day
+    color: profile
+    height: 420
+    title: Validations moyennes par jour, par catégorie de jour
+    field_labels:
+      avg_per_day: Validations moyennes par jour
+      day_type: Catégorie de jour
+      profile: Profil
+  zone_shares:
+    type: scatter
+    query: zone_shares
+    x: actives_share_pct
+    y: weekend_share_pct
+    size: validations
+    shape: Mode
+    style:
+      marks:
+        point:
+          color: "#25303B"
+    x_label: Part des Actifs (%)
+    y_label: Part du week-end (%)
+    field_labels:
+      actives_share_pct: Part des Actifs (%)
+      weekend_share_pct: Part du week-end (%)
+      validations: Validations sur la période
+    tooltip:
+      - column: station
+        label: Station
+      - column: Mode
+        label: Mode
+      - column: validations
+        label: Validations sur la période
+        format: integer
+    height: 420
+    title: Part des Actifs et part du week-end, une bulle par zone
+    subtitle: Parts calculées sur les validations de chaque zone, sur la période choisie.
+
+rows:
+  - cols:
+      - width: 100%
+        rows: [weekday_week]
+  - cols:
+      - width: 50%
+        rows: [day_type_profile]
+      - width: 50%
+        rows: [zone_shares]
+  - text: |
+      Contient des informations de “Validations sur le réseau ferré : nombre de validations par jour” ([T3
+      2025](https://data.iledefrance-mobilites.fr/explore/dataset/validations-reseau-ferre-nombre-validations-par-jour-3eme-trimestre/),
+      [T4
+      2025](https://data.iledefrance-mobilites.fr/explore/dataset/validations-reseau-ferre-nombre-validations-par-jour-4eme-trimestre/),
+      [T1
+      2026](https://data.iledefrance-mobilites.fr/explore/dataset/validations-reseau-ferre-nombre-validations-par-jour-1er-trimestre/))
+      et de “[Arrêts et lignes
+      associées](https://data.iledefrance-mobilites.fr/explore/dataset/arrets-lignes/)” (Île-de-France
+      Mobilités), mises à disposition sous la licence
+      [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Validations du [T2
+      2026](https://data.iledefrance-mobilites.fr/explore/dataset/validations-reseau-ferre-nombre-validations-par-jour-2eme-trimestre/),
+      zones de correspondance et relations (Île-de-France Mobilités), calendrier scolaire (Ministère de
+      l'Éducation nationale) et jours fériés (data.gouv.fr) : [Licence Ouverte
+      2.0](https://www.data.gouv.fr/pages/legal/licences/etalab-2.0/). Données extraites les 22 et 29
+      novembre 2026.
+    style:
+      text:
+        font:
+          size: 12

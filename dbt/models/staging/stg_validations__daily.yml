@@ -1,0 +1,144 @@
+version: 2
+
+models:
+  - name: stg_validations__daily
+    description: >
+      Staging model for the daily rail-network validations published by
+      Île-de-France Mobilités. Grain: 1 row = 1 row of the quarterly CSV
+      files, from 2025-07-01 to 2026-06-30. Explicit typing and normalisation
+      only, no business logic. The grain has no unique key: 644 combinations
+      of day, codes, zone and ticket type appear twice (PTE DE CLICHY, 4th
+      quarter) with different counts; they are complementary rows, summed
+      later, never deduplicated.
+    columns:
+      - name: day
+        description: >
+          Operating day, from 04:00 to 03:59 the next day (IDFM definition).
+          365 distinct days, none missing.
+        data_tests:
+          - not_null
+
+      - name: operator_code
+        description: >
+          STIF code of the operator (transporteur), kept as text. The 2nd
+          quarter file wrote it with a ".0" tail, removed here.
+
+      - name: network_code
+        description: >
+          STIF code of the network, kept as text. "ND" on 1,985 rows.
+
+      - name: stop_code
+        description: >
+          STIF code of the stop or station, kept as text: it has leading zeros
+          (for example 00490909) and "ND" values (2,057 rows). It does not
+          identify a stop alone: the identity of a stop is the combination of
+          operator_code, network_code and stop_code (IDFM documentation).
+
+      - name: zone_id
+        description: >
+          Identifier of the interchange zone (ZdCId of the zones reference,
+          ID_REFA_LDA in the 2015 IDFM documentation). NULL on 3,779 rows: empty
+          in the first three quarters, -1 in the 4th, all for the stations
+          "Aéroport d'Orly" and "Inconnu". 5,723 more rows (five stations) carry
+          an id that is absent from the zones reference; a seed corrects them later.
+
+      - name: stop_label
+        description: >
+          Stop name as written in the validation files. It is not the zone name
+          (spellings differ, for example CH.D.G.ETOILE), so never join on it.
+
+      - name: ticket_type
+        description: >
+          Ticket type as written in the files, 7 values once the missing accent
+          of "Contrat Solidarité Transport" is fixed. "NON DEFINI" counts the
+          validations whose ticket type is undefined (anomalies, IDFM
+          documentation).
+        data_tests:
+          - not_null
+
+      - name: validation_count
+        description: >
+          Validations entering the network that day, for that stop and ticket
+          type. The files contain no zero (minimum 1); a missing row presumably
+          means no validation (hypothesis).
+        data_tests:
+          - not_null
+
+      - name: source_file
+        description: >
+          Quarter file the row comes from, for example 3eme-trimestre. The
+          names do not follow the chronological order: 3eme and 4eme are 2025,
+          1er and 2eme are 2026.
+
+unit_tests:
+  - name: test_stg_validations_decimal_suffix
+    description: >
+      The 2nd quarter file writes the operator code and the validation count
+      with a ".0" tail, and the zone id carries one in three of four files:
+      the model absorbs it, keeps the codes as text and extracts the quarter
+      from the file name.
+    model: stg_validations__daily
+    given:
+      - input: source('validations', 'daily')
+        format: sql
+        rows: |
+          select
+              '2026-04-01' as jour,
+              '100.0' as code_stif_trns,
+              '110' as code_stif_res,
+              '00490775' as code_stif_arret,
+              '71379.0' as id_zdc,
+              'PORTE MAILLOT' as libelle_arret,
+              'Forfait Navigo' as categorie_titre,
+              '117.0' as nb_vald,
+              '../sources/validations-reseau-ferre-nombre-validations-par-jour-2eme-trimestre.csv' as filename
+    expect:
+      rows:
+        - {
+            operator_code: '100',
+            network_code: '110',
+            stop_code: '00490775',
+            zone_id: 71379,
+            validation_count: 117,
+            source_file: '2eme-trimestre',
+          }
+
+  - name: test_stg_validations_unknown_zone
+    description: >
+      An empty zone id (first three quarters) and the -1 sentinel (4th quarter)
+      both mean an unknown zone and become NULL; a real id is kept.
+    model: stg_validations__daily
+    given:
+      - input: source('validations', 'daily')
+        format: sql
+        rows: |
+          select * from (values
+              ('2026-01-05', '100', '110', '1', '-1.0',  'A', 'Forfait Navigo', '1', 'f.csv'),
+              ('2026-01-05', '100', '110', '1', null,    'A', 'Forfait Navigo', '1', 'f.csv'),
+              ('2026-01-05', '100', '110', '1', '63278', 'A', 'Forfait Navigo', '1', 'f.csv')
+          ) as t(jour, code_stif_trns, code_stif_res, code_stif_arret, id_zdc, libelle_arret, categorie_titre, nb_vald, filename)
+    expect:
+      rows:
+        - {zone_id: null}
+        - {zone_id: null}
+        - {zone_id: 63278}
+
+  - name: test_stg_validations_ticket_type_accent
+    description: >
+      "Contrat Solidarite Transport" (no accent, 4th quarter) becomes the
+      accented spelling used by the other quarters; other titles are untouched.
+    model: stg_validations__daily
+    given:
+      - input: source('validations', 'daily')
+        format: sql
+        rows: |
+          select * from (values
+              ('2026-01-05', '100', '110', '1', '1', 'A', 'Contrat Solidarite Transport', '1', 'f.csv'),
+              ('2026-01-05', '100', '110', '1', '1', 'A', 'Contrat Solidarité Transport', '1', 'f.csv'),
+              ('2026-01-05', '100', '110', '1', '1', 'A', 'Forfait Navigo',               '1', 'f.csv')
+          ) as t(jour, code_stif_trns, code_stif_res, code_stif_arret, id_zdc, libelle_arret, categorie_titre, nb_vald, filename)
+    expect:
+      rows:
+        - {ticket_type: 'Contrat Solidarité Transport'}
+        - {ticket_type: 'Contrat Solidarité Transport'}
+        - {ticket_type: 'Forfait Navigo'}

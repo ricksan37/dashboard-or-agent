@@ -1,0 +1,23 @@
+# Dashboard project (dbt Charts 0.13.0, pinned).
+# The warehouse is written by dbt and only read here: charts read the mart
+# tables, never the staging views, which re-read the raw CSV files.
+sources:
+  warehouse:
+    type: duckdb
+    path: ../dbt/warehouse.duckdb
+
+# Départements d'Île-de-France (IGN, ADMIN EXPRESS, diffusion Région
+# Île-de-France, Licence Ouverte 2.0). dct only loads a geo source through an
+# http(s) URL: the file of the geo/ folder is served from localhost.
+geo_sources:
+  idf-departements:
+    url: "http://127.0.0.1:8765/departements-d-ile-de-france-admin-express.geojson"
+    format: json
+    property: features
+    projection:
+      type: mercator
+      center: [2.5, 48.68]
+      scale: 15000
+    key: properties.code_insee
+    key_format: string
+    key_examples: ["75", "92", "93"]

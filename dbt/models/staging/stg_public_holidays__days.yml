@@ -1,0 +1,25 @@
+version: 2
+
+models:
+  - name: stg_public_holidays__days
+    description: >
+      Staging model for the public holidays of metropolitan France, 2006 to
+      2031. Grain: 1 row = 1 holiday. One date is shared by two holidays in the
+      file (2008-05-01, "1er mai" and "Ascension"), outside the study period.
+    columns:
+      - name: holiday_date
+        description: >
+          Date of the holiday. A holiday can fall on a Saturday (2025-11-01), which is why dim_day lets the holiday win over the weekday.
+          Known anomaly: 2008-05-01 appears twice (1er mai and Ascension), so
+          the unique test is a warning; the dates are unique over the study
+          period (checked on 2026-11-29) and dim_day tests its own day for
+          uniqueness.
+        data_tests:
+          - unique:
+              config:
+                severity: warn
+          - not_null
+      - name: holiday_name
+        description: Name of the holiday, for example "Ascension" or "1er mai".
+        data_tests:
+          - not_null

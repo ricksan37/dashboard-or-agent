@@ -1,0 +1,16 @@
+# The prompt is kept in French on purpose: it is the question asked to the agent.
+# English: Is there an anomaly in the validation data?
+name: q5_anomalie_autres_titres
+prompt: Y a-t-il une anomalie dans les données de validations ?
+sql: |
+  WITH w AS (
+    SELECT d.week_start, SUM(f.validation_count) AS validations
+    FROM fct_validation_daily f
+    JOIN dim_day d USING (day)
+    WHERE d.is_complete_week AND f.ticket_type = 'Autres titres'
+    GROUP BY 1
+  )
+  SELECT week_start, validations
+  FROM w
+  WHERE validations NOT BETWEEN 190000 AND 345000
+  ORDER BY 1

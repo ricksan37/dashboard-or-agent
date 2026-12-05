@@ -1,0 +1,65 @@
+version: 2
+
+models:
+  - name: stg_stop_lines__line_stops
+    description: >
+      Staging model for the lines serving each stop. Grain: 1 row = 1 (line,
+      stop) pair. 72,682 of the 74,748 rows are bus lines; the dashboard keeps
+      the other modes. The network is the one of the extraction date, not the
+      one of the whole validation period (the only rail or metro line that
+      opened during it is the cable car C1, on 2025-12-13, according to the
+      IDFM line referential).
+    columns:
+      - name: line_id
+        description: >
+          Identifier of the commercial line, without the "IDFM:" prefix. Joins
+          the IDFM line referential (ID_Line) if it is ever added.
+        data_tests:
+          - not_null
+
+      - name: line_short_name
+        description: >
+          Short name of the line (A, B, 14, T4, H...), as shown to travellers.
+          Not unique across modes: A is both a RER and a bus line.
+        data_tests:
+          - not_null
+
+      - name: transport_mode
+        description: >
+          Mode of the line as published: RapidTransit is the RER, LocalTrain
+          the Transilien, regionalRail the TER.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Bus', 'Metro', 'Tramway', 'LocalTrain', 'RapidTransit', 'regionalRail', 'RailShuttle', 'CableWay', 'Funicular']
+
+      - name: stop_kind
+        description: >
+          stop_area for the ids "IDFM:monomodalStopPlace:..." (matched with
+          ZdAId of the relations), reference_stop for the others (matched with
+          ArRId). The two numbering systems are never mixed in a join.
+
+      - name: stop_key
+        description: >
+          Stop id without prefix. Read it together with stop_kind.
+
+unit_tests:
+  - name: test_stg_stop_lines_id_prefixes
+    description: >
+      The "IDFM:" prefix of the line is removed, and the stop id is split by
+      kind: a "monomodalStopPlace" id is a stop area, any other is a reference
+      stop.
+    model: stg_stop_lines__line_stops
+    given:
+      - input: source('stop_lines', 'line_stops')
+        format: sql
+        rows: |
+          select * from (values
+              ('IDFM:C01774', 'T7',  'IDFM:29899',                         'Tramway',    'T7'),
+              ('IDFM:C01742', 'A',   'IDFM:monomodalStopPlace:51234',      'RapidTransit', 'A')
+          ) as t(route_id, route_long_name, stop_id, mode, shortname)
+    expect:
+      rows:
+        - {line_id: 'C01774', line_short_name: 'T7', transport_mode: 'Tramway', stop_kind: 'reference_stop', stop_key: '29899'}
+        - {line_id: 'C01742', line_short_name: 'A', transport_mode: 'RapidTransit', stop_kind: 'stop_area', stop_key: '51234'}

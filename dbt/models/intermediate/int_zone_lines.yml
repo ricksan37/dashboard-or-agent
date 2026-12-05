@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: int_zone_lines
+    description: >
+      Non-bus lines serving each interchange zone. Grain: 1 row = 1 (zone,
+      line) pair. A zone is reached through its reference stops and its stop
+      areas, then deduplicated. The network is the one of the extraction date
+      (2026-11-29), not of the whole validation period.
+    columns:
+      - name: zone_id
+        description: ZdCId of the interchange zone. Joins dim_zone.
+        data_tests:
+          - not_null
+
+      - name: line_id
+        description: Identifier of the commercial line, without the "IDFM:" prefix.
+        data_tests:
+          - not_null
+
+      - name: line_short_name
+        description: >
+          Short name of the line as shown to travellers (A, H, 14, T4...). Not
+          unique across modes.
+        data_tests:
+          - not_null
+
+      - name: transport_mode
+        description: >
+          Mode as published: RapidTransit is the RER, LocalTrain the Transilien,
+          regionalRail the TER. Bus is excluded.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Metro', 'Tramway', 'LocalTrain', 'RapidTransit', 'regionalRail', 'RailShuttle', 'CableWay', 'Funicular']

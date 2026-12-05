@@ -1,0 +1,225 @@
+title: Territoire
+text: "Où valide-t-on, et quelles gares pèsent le plus pour chaque profil ?"
+extends: ../_brand.yml
+source: warehouse
+
+variables:
+  profile:
+    column: agg_zone_profile.profile
+    default: [Jeunes]
+    label: Profil
+  department:
+    column: dim_zone.department
+    input: multiselect
+    label: Département
+  threshold:
+    data_type: number
+    min: 0
+    max: 10000000
+    step: 250000
+    default: 0
+    label: Seuil de validations par zone
+
+queries:
+  zones:
+    notes: >
+      One row per zone for the chosen profile: its validations over the whole
+      period and its share in all the validations of the zone. The profile
+      column carries the colour of the profile (category_colors.profile of
+      _brand.yml), so that a profile has the same colour on every board. The
+      threshold applies to the total of the zone (all profiles), so that the
+      share of a tiny zone does not drown the map.
+    sql: |
+      with zone_totals as (
+        select zone_id, sum(validation_count) as zone_total
+        from agg_zone_profile
+        group by 1
+      ),
+      base as (
+        select
+          dim_zone.zone_name || ' (' || dim_zone.town || ')' as station,
+          dim_zone.department as department,
+          dim_zone.mode as mode,
+          dim_zone.latitude as latitude,
+          dim_zone.longitude as longitude,
+          agg_zone_profile.profile as profile,
+          agg_zone_profile.validation_count as validations,
+          zone_totals.zone_total as zone_total,
+          round(100.0 * agg_zone_profile.validation_count / zone_totals.zone_total, 1) as share_pct,
+          replace(cast(round(100.0 * agg_zone_profile.validation_count / zone_totals.zone_total, 1) as varchar), '.', ',') || ' %' as share_text
+        from agg_zone_profile
+        join zone_totals using (zone_id)
+        join dim_zone using (zone_id)
+      )
+      select station, share_text, latitude, longitude, profile, validations
+      from base
+      where {{ filter('profile', profile) }}
+        and {{ filter('department', department) }}
+        and {{ filter('zone_total', threshold, '>=') }}
+      order by validations desc
+  zones_core:
+    notes: >
+      Same rows as zones, limited to Paris and the three inner-ring departments
+      (75, 92, 93, 94) for the zoomed map: that is where most of the zones sit
+      and where they overlap on the regional map.
+    sql: |
+      with zone_totals as (
+        select zone_id, sum(validation_count) as zone_total
+        from agg_zone_profile
+        group by 1
+      ),
+      base as (
+        select
+          dim_zone.zone_name || ' (' || dim_zone.town || ')' as station,
+          dim_zone.department as department,
+          dim_zone.latitude as latitude,
+          dim_zone.longitude as longitude,
+          agg_zone_profile.profile as profile,
+          agg_zone_profile.validation_count as validations,
+          zone_totals.zone_total as zone_total,
+          replace(cast(round(100.0 * agg_zone_profile.validation_count / zone_totals.zone_total, 1) as varchar), '.', ',') || ' %' as share_text
+        from agg_zone_profile
+        join zone_totals using (zone_id)
+        join dim_zone using (zone_id)
+      )
+      select station, share_text, latitude, longitude, profile, validations
+      from base
+      where {{ filter('profile', profile) }}
+        and {{ filter('department', department) }}
+        and {{ filter('zone_total', threshold, '>=') }}
+        and department in ('75', '92', '93', '94')
+      order by validations desc
+  top_zones:
+    notes: >
+      The 15 zones with the most validations for the chosen profiles, same
+      filters. The ranking is on the sum of the chosen profiles; each bar is
+      then split by profile. The station label is unique over the 748 zones.
+    sql: |
+      with zone_totals as (
+        select zone_id, sum(validation_count) as zone_total
+        from agg_zone_profile
+        group by 1
+      ),
+      base as (
+        select
+          dim_zone.zone_name || ' (' || dim_zone.town || ')' as station,
+          dim_zone.department as department,
+          agg_zone_profile.profile as profile,
+          agg_zone_profile.validation_count as validations,
+          zone_totals.zone_total as zone_total
+        from agg_zone_profile
+        join zone_totals using (zone_id)
+        join dim_zone using (zone_id)
+      ),
+      filtered as (
+        select station, profile, validations
+        from base
+        where {{ filter('profile', profile) }}
+          and {{ filter('department', department) }}
+          and {{ filter('zone_total', threshold, '>=') }}
+      ),
+      ranked as (
+        select station, sum(validations) as station_total
+        from filtered
+        group by 1
+        order by 2 desc
+        limit 15
+      )
+      select filtered.station, filtered.profile, filtered.validations
+      from filtered
+      join ranked using (station)
+      order by ranked.station_total desc, filtered.profile
+
+charts:
+  zone_map:
+    type: bubble_map
+    query: zones
+    latitude: latitude
+    longitude: longitude
+    size: validations
+    color: profile
+    height: 560
+    title: Où valide-t-on ? Île-de-France
+    subtitle: "Une bulle par zone et par profil choisi, sur l'année de juillet 2025 à juin 2026. Taille : validations."
+    field_labels:
+      station: Station
+      share_text: Part du profil dans la zone
+      profile: Profil
+      validations: Validations
+    projection:
+      type: mercator
+      center: [2.5, 48.68]
+      scale: 10500
+    basemap:
+      source: idf-departements
+      fill: '#EEF1F5'
+      stroke: '#C9CED6'
+  core_map:
+    type: bubble_map
+    query: zones_core
+    latitude: latitude
+    longitude: longitude
+    size: validations
+    color: profile
+    height: 560
+    title: Zoom sur Paris et la petite couronne
+    subtitle: "Départements 75, 92, 93 et 94, même échelle de taille que la carte de gauche."
+    field_labels:
+      station: Station
+      share_text: Part du profil dans la zone
+      profile: Profil
+      validations: Validations
+    projection:
+      type: mercator
+      center: [2.35, 48.86]
+      scale: 50000
+    basemap:
+      source: idf-departements
+      fill: '#EEF1F5'
+      stroke: '#C9CED6'
+  top_zones:
+    type: bar
+    query: top_zones
+    x: station
+    y: validations
+    color: profile
+    height: 660
+    title: Les 15 zones qui pèsent le plus
+    style:
+      stack: zero
+    field_labels:
+      station: Station
+      profile: Profil
+      validations: Validations
+
+rows:
+  - cols:
+      - width: 50%
+        rows: [zone_map]
+      - width: 50%
+        rows: [core_map]
+  - cols:
+      - width: 100%
+        rows: [top_zones]
+  - text: |
+      Contient des informations de “Validations sur le réseau ferré : nombre de validations par jour” ([T3
+      2025](https://data.iledefrance-mobilites.fr/explore/dataset/validations-reseau-ferre-nombre-validations-par-jour-3eme-trimestre/),
+      [T4
+      2025](https://data.iledefrance-mobilites.fr/explore/dataset/validations-reseau-ferre-nombre-validations-par-jour-4eme-trimestre/),
+      [T1
+      2026](https://data.iledefrance-mobilites.fr/explore/dataset/validations-reseau-ferre-nombre-validations-par-jour-1er-trimestre/))
+      et de “[Arrêts et lignes
+      associées](https://data.iledefrance-mobilites.fr/explore/dataset/arrets-lignes/)” (Île-de-France
+      Mobilités), mises à disposition sous la licence
+      [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Validations du [T2
+      2026](https://data.iledefrance-mobilites.fr/explore/dataset/validations-reseau-ferre-nombre-validations-par-jour-2eme-trimestre/),
+      zones de correspondance et relations (Île-de-France Mobilités), calendrier scolaire (Ministère de
+      l'Éducation nationale) et jours fériés (data.gouv.fr) : [Licence Ouverte
+      2.0](https://www.data.gouv.fr/pages/legal/licences/etalab-2.0/). Données extraites les 22 et 29
+      novembre 2026. Contours des départements : [IGN, ADMIN
+      EXPRESS](https://geoservices.ign.fr/adminexpress), diffusion Région Île-de-France, mis à jour le 28
+      octobre 2026, Licence Ouverte 2.0.
+    style:
+      text:
+        font:
+          size: 12
