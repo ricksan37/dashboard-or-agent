@@ -45,6 +45,10 @@ The same three views as a Nao story, built from natural-language prompts (croppe
 ![Nao, Territory](docs/images/nao_territory.png)
 ![Nao, Station](docs/images/nao_station.png)
 
+The agent can also be questioned in plain language. One of ten open questions, with its answer recomputed in [docs/QUESTIONS.md](docs/QUESTIONS.md):
+
+![Nao chat, five figures for an elected official](docs/images/nao_q10_elected_official.png)
+
 ## Start here
 
 | If you want | Read |

@@ -46,3 +46,5 @@ Screens of the Nao story, 2026-12-06. Like the other screenshots of this reposit
 ![Question 7: the 50 atypical days, with the explanations the model added](images/nao_q07_atypical_days.png)
 
 ![Question 9: what the data cannot answer](images/nao_q09_limits.png)
+
+![Question 10: five figures for an elected official, with the "41%" that recomputes to about 40%](images/nao_q10_elected_official.png)
