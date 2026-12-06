@@ -51,6 +51,7 @@ The same three views as a Nao story, built from natural-language prompts (croppe
 |---|---|
 | the method, rule by rule, with one example from this POC each | [docs/METHOD.md](docs/METHOD.md) |
 | what was found: dbt, dbt Charts, Tableau Public, Nao, compared on the same dashboard | [docs/FINDINGS.md](docs/FINDINGS.md) |
+| ten open questions put to Nao, and what recomputing its answers found | [docs/QUESTIONS.md](docs/QUESTIONS.md) |
 | the dbt models and the figures expected at each step | [dbt/MODEL_PLAN.md](dbt/MODEL_PLAN.md) |
 | the first feasibility test of dbt Charts | [docs/DBT_CHARTS_FEASIBILITY.md](docs/DBT_CHARTS_FEASIBILITY.md) |
 | the licences and attributions of the data | [NOTICE.md](NOTICE.md) |
