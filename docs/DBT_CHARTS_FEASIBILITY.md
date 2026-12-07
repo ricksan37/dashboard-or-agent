@@ -17,7 +17,7 @@ The same test also looked at Nao and concluded it was "not a replacement": a con
 | 3 | Normalised stacked bars | 3 bars, 100% | OK, 3 months, 5 profiles, names written at the right of the bars |
 | 4 | Grouped bars | yes or no | OK with `stack: none` |
 | 5 | Scatter plot, variable size | yes or no | OK, 741 zones |
-| 6 | Heatmap | 7 rows, 92 days | OK, 92 cells; weekday order wrong (3, 4, 5, 6, 7, 1, 2) |
+| 6 | Heatmap | 7 rows, 92 days | OK, 92 cells; weekday order follows first appearance in the query (3, 4, 5, 6, 7, 1, 2), documented behavior, forced with `sort` |
 | 7 | Map | yes or no | OK as bubbles (`bubble_map`, projection to declare); no basemap for France |
 | 8 | 4 filters | 4 of 4 | OK, see below |
 | 9 | Palette, dark background, Archivo Black font | everything applies | five profile colours, brand blue, dark background and Archivo Black: OK. Custom sequential ramp: not applied (0 of the 4 values in the HTML) |
@@ -40,7 +40,7 @@ The same test also looked at Nao and concluded it was "not a replacement": a con
 ## Open points at the time
 
 1. Sequential ramp: try a palette name from the tool, or accept the theme's.
-2. Heatmap weekday order, to force.
+2. Heatmap weekday order: follows the query's row order (documented), to force with `sort`.
 3. Contrast of the menu and the map legend, to fix or document.
 4. Basemap: tested on 2026-11-28 with the GeoJSON of the Île-de-France departments, see the next section (works in the served page, not with `dct render`).
 5. Partial weeks at the edges of the period (14.7M and 30.6M against about 48M): handled in the model layer.
