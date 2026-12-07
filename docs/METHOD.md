@@ -108,6 +108,8 @@ Each rule below gives the rule, why it exists, one example from this POC, and wh
 
 **One copy per version when a file is edited by hand.** Never rewrite the original. A Tableau `.twb` workbook is XML and can be edited as code, but only a copy, with its line endings kept, and the rendering is only checked by opening it.
 
+**Check the documentation before calling a tool's behavior a defect.** Before writing "wrong" in a finding or filing an issue, search the tool's documentation for that behavior, and ask the maintainers if the page is silent. POC example: a heatmap drew the weekdays as 3, 4, 5, 6, 7, 1, 2 and the first write-up called the order "wrong". The maintainers answered that heatmap axes follow the query's row order, which their documentation states, and that `sort` forces the order wanted. The note was corrected; none of the filed issues was about it.
+
 **Say what was not verified.** The findings document ends with a list of things not checked. A claim you cannot back is worse than a gap you declare.
 
 ## Benchmark table template
