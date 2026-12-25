@@ -9,6 +9,11 @@ models:
       matches the files; they have a NULL zone and department. Feeds the
       weekly curve, the monthly bars, the ticket split and the station view;
       the zone-level view reads agg_zone_profile.
+    semantic_model:
+      enabled: true
+    agg_time_dimension: validation_day
+    primary_entity: validation
+
     columns:
       - name: day
         description: Operating day. Joins dim_day (week, vacations, day category).
@@ -18,8 +23,15 @@ models:
               arguments:
                 to: ref('dim_day')
                 field: day
+        granularity: day
+        dimension:
+          type: time
+          name: validation_day
 
       - name: zone_id
+        entity:
+          type: foreign
+          name: zone
         description: >
           ZdCId after the id corrections. Joins dim_zone. NULL for the "Inconnu"
           station.
@@ -52,6 +64,8 @@ models:
           - accepted_values:
               arguments:
                 values: ['Actifs', 'Occasionnels', 'Jeunes', 'Solidarité', 'Autres']
+        dimension:
+          type: categorical
 
       - name: department
         description: >
@@ -66,3 +80,25 @@ models:
         description: Validations of that day, zone and ticket type.
         data_tests:
           - not_null
+
+    metrics:
+      - name: validations
+        label: Validations
+        description: >
+          Total number of validations. Without a filter, this is the whole
+          network: rail stations, metro and tramway, plus the validations
+          without a known zone. "Network" always has this meaning. For another
+          scope, filter on the mode and name that scope in the answer.
+        type: simple
+        agg: sum
+        expr: validation_count
+
+      - name: solidarity_share
+        label: Solidarity share
+        description: Solidarity validations divided by all validations.
+        type: ratio
+        numerator:
+          name: validations
+          filter: "{{ Dimension('validation__profile') }} = 'Solidarité'"
+          alias: solidarity_validations
+        denominator: validations

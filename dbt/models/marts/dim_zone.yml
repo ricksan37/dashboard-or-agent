@@ -9,8 +9,13 @@ models:
       (mostly tram) have no data. Bus zones are out, they never receive
       validations once the ids are corrected. The lines come from the network
       of the 2026-11-29 extraction.
+    semantic_model:
+      enabled: true
     columns:
       - name: zone_id
+        entity:
+          type: primary
+          name: zone
         description: ZdCId of the zones reference, joins int_validations_resolved.
         data_tests:
           - unique
@@ -25,6 +30,8 @@ models:
         description: Name of the commune of the zone centroid, as published.
 
       - name: station_label
+        dimension:
+          type: categorical
         description: >
           Zone name followed by the commune in brackets, for example
           "Gare Saint-Lazare (Paris 8e)". Label of the station selector of the
@@ -40,6 +47,8 @@ models:
           (ZdCPostalRegion). Filter of the dashboard.
 
       - name: mode
+        dimension:
+          type: categorical
         description: >
           Mode of the zone, in French. Métro and Tramway follow the referential
           (ZdCType, the strongest mode of the zone). A rail zone is refined by

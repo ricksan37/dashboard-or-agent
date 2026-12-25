@@ -8,8 +8,11 @@ models:
       public holidays, the bridge day and the day category of the IDFM
       documentation. Weeks that are not entirely inside the study period are
       flagged, so a weekly curve does not read them as a drop.
+    time_spine:
+      standard_granularity_column: day
     columns:
       - name: day
+        granularity: day
         description: >
           Operating day (from 04:00 to 03:59 the next day, IDFM definition).
           Joins the day of int_validations_resolved.
