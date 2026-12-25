@@ -12,7 +12,7 @@ The part meant to be reused is the **method**, not the transport figures.
 
 - **dbt Charts** rebuilt the three dashboards as YAML, within the limits listed in [FINDINGS.md](docs/FINDINGS.md), section 4.
 - **Nao** answered 3 of 5 questions exactly, 1 correctly under a different definition than my benchmark, and missed 1 (an anomaly I expected; it reported other real ones). One model, one run per question.
-- **A semantic layer** (added on 2026-12-25) kept the definitions stable, with no measurable change in accuracy: 29 correct answers out of 30 without it, 30 with it. See [SEMANTIC_LAYER.md](docs/SEMANTIC_LAYER.md).
+- **A semantic layer** (added on 2026-12-25) mattered when the words were ambiguous. On these transport data, no measurable change: 29 correct answers out of 30 without it, 30 with it. On a second dataset of job offers, answers that follow the definition of the project went from 8 to 29 out of 30. See [SEMANTIC_LAYER.md](docs/SEMANTIC_LAYER.md).
 - **Not tested here**: a cloud warehouse, business users.
 - So this does not show that a BI tool can be replaced. It shows how to find out, and where the gaps appeared.
 

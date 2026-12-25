@@ -2,7 +2,12 @@
 
 Run on 2026-12-25. This follows [QUESTIONS.md](QUESTIONS.md), where one summary averaged percentages instead of weighting them. The semantic layer was the first untested item on the list: here it is tested.
 
-**Short answer.** On this dataset, it did not measurably change accuracy: 29 correct answers out of 30 without it, 30 out of 30 with it. It made the definitions stable, and it hid one limit of the data that the agents used to report.
+**Short answer.** It depends on how ambiguous the words of the question are.
+
+- On the rail data, where the definitions are nearly obvious, it did not measurably change accuracy: 29 correct answers out of 30 without it, 30 out of 30 with it. It made the definitions stable, and it hid one limit of the data that the agents used to report.
+- On job offers, where "data offer" can be counted in at least four ways, 8 answers out of 30 matched the definition of the project without it, 29 out of 30 with it. See [the second dataset](#second-dataset-job-offers).
+
+The first test comes first, then the second one.
 
 ## Setup
 
@@ -49,7 +54,7 @@ One line per answer: [semantic_layer_runs.csv](semantic_layer_runs.csv).
 
 ## Limits
 
-- One dataset, five precise questions, three runs, one person scoring. The open question that failed in December was not reproduced: the wording, the version of Nao and the model had all changed.
+- Five precise questions, three runs, one person scoring. The open question that failed in December was not reproduced: the wording, the version of Nao and the model had all changed.
 - A first series with Claude was set aside: Nao could read the test files in its project folder, and 18 answers out of 30 had opened one. The files held the questions, not the answers. The folder was then hidden with `.naoignore`, and the series run again.
 - Four Gemini runs failed on a spending cap and were run again.
 - `dbt parse` 2.0.20 writes the semantic manifest but does not validate it without a dbt platform account. The layer was validated with dbt Core 1.12 and `mf validate-configs`.
@@ -83,4 +88,46 @@ where zone_name = 'Saint-Fargeau' group by station_label;
 select is_school_vacation,
        round(100.0 * sum(validation_count) filter (where profile = 'Solidarité') / sum(validation_count), 2) as share_pct
 from fct_validation_daily join dim_day using (day) group by is_school_vacation;
+```
+
+## Second dataset: job offers
+
+Run on 2026-12-25, on the marts of [france_data_market](https://github.com/ricksan37/france_data_market): 814 job offers of the pull of 2026-10-05. Same version of Nao, same two models, three runs, 60 answers. The questions, the expected answers and the scoring rule were again written first.
+
+The layer defines a data offer as one listing, counted once even when it is republished, whose title names a data role. The agent without the layer had the same tables, the same column names and no way to know that choice. "Matches" below means "follows the definition of the project", not "is the only defensible answer".
+
+| # | Question (asked in French) | Expected | Without the layer | With the layer |
+|---|---|---|---|---|
+| q1 | How many data offers are there? | 571 | 0/6 (591 each time) | 5/6 |
+| q2 | What share of the data offers shows a salary? | 30.3% | 4/6 (or 31.8%) | 6/6 |
+| q3 | What share of the data offers goes through an intermediary? | 43.6% | 4/6 (or 42.3%) | 6/6 |
+| q4 | What is the median annual salary of the data offers? | €45,000 | 0/6 (€50,000 each time) | 6/6 |
+| q5 | How many data offers ask for SQL? | 149 | 0/6 (152 or 159) | 6/6 |
+| | **Total** | | **8/30** | **29/30** |
+| | Queries on the data | | 118 | 71 |
+| | Cost | | $1.42 | $1.16 |
+
+By model: Claude Sonnet 5.5 went from 5/15 to 14/15, Gemini 3.6 Flash from 3/15 to 15/15. One line per answer: [semantic_layer_runs_job_offers.csv](semantic_layer_runs_job_offers.csv).
+
+### What it shows
+
+- **The agents without the layer did not miscalculate.** They took another reading. For q1, all six answers gave 591, republished listings included, and all six also mentioned 571.
+- **Agreement between models is not a proof.** For q4, both models gave €50,000 six times out of six: the middle of the salary range. The project publishes the lower bound, €45,000. Nothing in the answers would have told a reader that they differ from the report.
+- **The definition carried over outside the layer.** Technologies are not in it (q5), but the description of the metric asks to apply its two conditions elsewhere. The six answers did.
+- **The layer does not bind the agent.** Once, Claude wrote its own SQL instead of calling the metric, and answered 591.
+- **A vague description becomes a wrong statement.** Two correct answers to q4 added that republished listings were counted several times. They are not: the description of the metric did not say so. It does since.
+
+### Limits of this second test
+
+- One dataset, five questions, one person scoring. The layer defines four of the five answers, so the test favours it.
+- q5 counts a table filled by a language model. An audit made after the test found this table empty for every offer published after 2026-09-26: 149 is what the table holds, not the number of offers that ask for SQL. The comparison between the two agents stands, the figure does not describe the market.
+- q3 and q5 need that extraction, whose output is not versioned. The other three answers can be recomputed from the public repository.
+
+```sql
+-- q1, q2 and q4, on fct_job_offer built from the pull of 2026-10-05
+select count(*) as data_offers,
+       round(100.0 * count(*) filter (where salary_mentioned) / count(*), 1) as salary_share_pct,
+       median(salary_min) filter (where annual_salary_plausible) as median_salary
+from fct_job_offer
+where is_canonical_listing and is_data_job;
 ```
