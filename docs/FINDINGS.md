@@ -160,7 +160,7 @@ The method behind these findings is written in [METHOD.md](METHOD.md), with one 
 - **What carries over**: the dbt conventions, the conservation tests, the expected-figure method, the comparison of tools against a benchmark.
 - **What to adapt**: DuckDB becomes a cloud warehouse (syntax, read cost per query, not measured); the CSV files become sources loaded by an ingestion tool; the marts must be designed for display speed (measured here: a staging view that re-reads the CSV was about 20 to 30 times slower than the aggregated mart).
 - **Security**: Tableau Public makes the workbook and the data public. Use it only on open data, as here.
-- **To verify before proposing to replace a BI tool**: dbt Charts on a cloud warehouse, PDF export and accessibility of Nao, an existing semantic layer (can dbt Charts and Nao read it? not tested), the cost of a dashboard on a cloud warehouse, adoption by business users.
+- **To verify before proposing to replace a BI tool**: dbt Charts on a cloud warehouse, PDF export and accessibility of Nao, an existing semantic layer (Nao reads one, tested on 2026-12-25, see [SEMANTIC_LAYER.md](SEMANTIC_LAYER.md); dbt Charts: not tested), the cost of a dashboard on a cloud warehouse, adoption by business users.
 
 ## 9. Licences of the open data (practice in this project)
 
@@ -173,7 +173,7 @@ The method behind these findings is written in [METHOD.md](METHOD.md), with one 
 - Nao: PDF export failed in 0.4.9 (probable cause read on 2026-12-05: `puppeteer-core` missing from the `pip` package, fixed in Nao's code on 2026-11-27 and released in 0.4.10; the latest release, 0.4.11, was not tested); filters of the offline HTML export not verified; accessibility not tested; "Live story" and sharing with a second account not tested; cost per story not isolated (the spend table lags by about 24 h); a model label "Gemini 3.8 Flash" seen in the interface remains unexplained; `mistral-nemo` not tested; the "DuckDB engine not installed" defect seen with the local model was not reproduced with Gemini; the results of the questions rely on a single model (`gemini-3.6-flash`) and a single run per question.
 - Territory threshold in Nao: applies to the zone total across all profiles, like dbt Charts (checked in `territoire.yml`); Tableau applies it to the chosen profiles.
 - dbt Charts on a cloud warehouse.
-- Semantic layer: this POC reads dbt marts, not an existing semantic layer; dbt Charts and Nao on such a layer: not tested.
+- Semantic layer: the dashboards of this POC read dbt marts, not a semantic layer. Nao was tested on one afterwards, on 2026-12-25 (see [SEMANTIC_LAYER.md](SEMANTIC_LAYER.md)); dbt Charts on such a layer: not tested.
 - A single person built and tested, with a single account on Nao: adoption by business teams not assessed.
 - The rendering of fonts for a reader of the published workbook.
 

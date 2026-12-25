@@ -12,7 +12,8 @@ The part meant to be reused is the **method**, not the transport figures.
 
 - **dbt Charts** rebuilt the three dashboards as YAML, within the limits listed in [FINDINGS.md](docs/FINDINGS.md), section 4.
 - **Nao** answered 3 of 5 questions exactly, 1 correctly under a different definition than my benchmark, and missed 1 (an anomaly I expected; it reported other real ones). One model, one run per question.
-- **Not tested here**: a semantic layer, a cloud warehouse, business users.
+- **A semantic layer** (added on 2026-12-25) kept the definitions stable, with no measurable change in accuracy: 29 correct answers out of 30 without it, 30 with it. See [SEMANTIC_LAYER.md](docs/SEMANTIC_LAYER.md).
+- **Not tested here**: a cloud warehouse, business users.
 - So this does not show that a BI tool can be replaced. It shows how to find out, and where the gaps appeared.
 
 ## Screens
@@ -179,4 +180,4 @@ Code and texts: [MIT](LICENSE); the screenshots in `docs/images/` are not (see [
 
 ## Limits
 
-A single person built and tested this, on one dataset, with one language model per question and one run each. dbt Charts on a cloud warehouse, Nao's PDF export in its latest release, a semantic layer, and adoption by business teams were not tested. The full list is in [docs/FINDINGS.md](docs/FINDINGS.md), section 10.
+A single person built and tested this, on one dataset, with one language model per question and one run each. dbt Charts on a cloud warehouse, Nao's PDF export in its latest release, and adoption by business teams were not tested. The full list is in [docs/FINDINGS.md](docs/FINDINGS.md), section 10.
